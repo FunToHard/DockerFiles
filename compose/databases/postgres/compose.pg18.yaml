@@ -1,0 +1,47 @@
+# PostgreSQL 18+ Compose Specification
+# Note: Starting with PostgreSQL 18+, the official docker image changed the PGDATA directory structure (PR #1259).
+# Data is now organized under /var/lib/postgresql/MAJOR/docker (or by mounting the parent /var/lib/postgresql).
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: postgres18_container
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_secure_password}
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Official PG18+ volume mount point (PR #1259)
+      - postgres18_data:/var/lib/postgresql/MAJOR/docker
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-app_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - postgres_network
+
+  adminer:
+    image: adminer:latest
+    container_name: adminer18_container
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${ADMINER_PORT:-8081}:8080"
+    networks:
+      - postgres_network
+
+volumes:
+  postgres18_data:
+    driver: local
+
+networks:
+  postgres_network:
+    driver: bridge
